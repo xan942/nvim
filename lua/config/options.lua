@@ -1,0 +1,23 @@
+local opt = vim.opt
+
+opt.number = true -- show absolute line number on current line
+opt.relativenumber = false -- absolute numbers by default; autocmds.lua flips this on in visual mode
+opt.tabstop = 2 -- a tab character displays as 2 spaces wide
+opt.shiftwidth = 2 -- >> and auto-indent use 2 spaces
+opt.expandtab = true -- pressing Tab inserts spaces, not a tab character
+opt.smartindent = true -- auto-indent new lines based on syntax
+opt.wrap = false -- don't soft-wrap long lines
+opt.ignorecase = true -- /search is case-insensitive...
+opt.smartcase = true -- ...unless you type an uppercase letter
+opt.hlsearch = false -- don't leave search highlights on screen after done
+opt.incsearch = true -- highlight matches as you type the search
+opt.termguicolors = true -- enable full 24-bit color (required for most themes)
+opt.winborder = "rounded" -- default border for all floating windows (LSP hover, signature help, diagnostic float, :checkhealth, etc.) unless a plugin overrides it
+opt.scrolloff = 8 -- always keep 8 lines visible above/below the cursor
+opt.signcolumn = "yes" -- always show the gutter column (git, diagnostics) — prevents layout shifting
+opt.updatetime = 50 -- ms before writing to swap + triggering CursorHold (faster diagnostics)
+opt.splitright = true -- :vsplit opens new pane to the right
+opt.splitbelow = true -- :split opens new pane below
+opt.cursorline = true -- highlight the entire line the cursor is on
+opt.mouse = "a" -- enable mouse clicks/scrolling in all modes
+opt.clipboard = "unnamedplus" -- nvim's yank/paste uses the system clipboard
