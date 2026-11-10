@@ -86,12 +86,45 @@ return {
 		},
 		config = function()
 			require("mason-nvim-dap").setup({
-				ensure_installed = { "python", "codelldb" },
+				ensure_installed = { "python", "codelldb", "js" }, -- "js" = js-debug-adapter (vscode-js-debug)
 				handlers = {},
 			})
 
 			local dap = require("dap")
 			local dapui = require("dapui")
+
+			-- JavaScript / TypeScript (Node): mason-nvim-dap installs js-debug-adapter but ships
+			-- no adapter/config mapping for it, so both are defined here. js-debug runs as a
+			-- local DAP server; nvim-dap picks a free port and passes it as ${port}.
+			dap.adapters["pwa-node"] = {
+				type = "server",
+				host = "localhost",
+				port = "${port}",
+				executable = {
+					command = "js-debug-adapter", -- on PATH via Mason's bin dir
+					args = { "${port}" },
+				},
+			}
+			local js_configs = {
+				{
+					type = "pwa-node",
+					request = "launch",
+					name = "Node: launch current file",
+					program = "${file}",
+					cwd = "${workspaceFolder}",
+					console = "integratedTerminal", -- stdout/stdin in dapui's console panel, like Java
+				},
+				{
+					type = "pwa-node",
+					request = "attach",
+					name = "Node: attach to process (start it with --inspect)",
+					processId = require("dap.utils").pick_process,
+					cwd = "${workspaceFolder}",
+				},
+			}
+			for _, ft in ipairs({ "javascript", "typescript" }) do
+				dap.configurations[ft] = js_configs
+			end
 
 			dapui.setup({
 				floating = { border = "rounded" }, -- ad-hoc hover/eval popups only — docked panels use nvim-dap-ui's stock layout, unmanaged by edgy

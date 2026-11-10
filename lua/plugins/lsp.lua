@@ -10,8 +10,28 @@ return {
 		config = function()
 			require("mason").setup()
 
-			local lspconfig = require("lspconfig")
-			local capabilities = require("blink.cmp").get_lsp_capabilities()
+			-- Server config uses Neovim 0.11+'s native vim.lsp.config(); mason-lspconfig v2
+			-- only installs servers and calls vim.lsp.enable() on them (automatic_enable).
+			-- It has no `handlers` option, so per-server settings must be registered here,
+			-- before mason-lspconfig.setup() enables anything.
+			vim.lsp.config("*", {
+				capabilities = require("blink.cmp").get_lsp_capabilities(), -- advertise blink.cmp's completion features to every server
+			})
+
+			vim.lsp.config("lua_ls", {
+				settings = {
+					Lua = {
+						runtime = { version = "LuaJIT" },
+						diagnostics = { globals = { "vim" } },
+						workspace = {
+							library = vim.api.nvim_get_runtime_file("", true),
+							checkThirdParty = false,
+						},
+						telemetry = { enable = false },
+					},
+				},
+			})
+
 			require("mason-lspconfig").setup({
 				ensure_installed = {
 					"lua_ls", -- Lua
@@ -23,35 +43,9 @@ return {
 					"clangd", -- C / C++
 					"jdtls", -- Java
 				},
-				automatic_enable = { exclude = { "jdtls" } }, -- automatic_enable defaults to true and calls vim.lsp.enable() directly, bypassing the `handlers` skip-guard below entirely — this was spawning a second, misconfigured jdtls client (no mason path, no debug bundles) alongside the one ftplugin/java.lua starts correctly
-				automatic_installation = true,
-				-- handlers moved into setup() — setup_handlers() removed in mason-lspconfig v2
-				handlers = {
-					function(server_name)
-						if server_name ~= "jdtls" then -- nvim-jdtls (ftplugin/java.lua) starts jdtls itself, with debug/test bundles
-							lspconfig[server_name].setup({
-								capabilities = capabilities,
-							})
-						end
-					end,
-
-					["lua_ls"] = function()
-						lspconfig.lua_ls.setup({
-							capabilities = capabilities,
-							settings = {
-								Lua = {
-									runtime = { version = "LuaJIT" },
-									diagnostics = { globals = { "vim" } },
-									workspace = {
-										library = vim.api.nvim_get_runtime_file("", true),
-										checkThirdParty = false,
-									},
-									telemetry = { enable = false },
-								},
-							},
-						})
-					end,
-				},
+				-- jdtls is started by nvim-jdtls (ftplugin/java.lua) with the debug/test bundles;
+				-- letting automatic_enable start it too would spawn a second, bare jdtls client
+				automatic_enable = { exclude = { "jdtls" } },
 			})
 
 			vim.api.nvim_create_autocmd("LspAttach", {
@@ -69,8 +63,8 @@ return {
 					map("<leader>rn", lsp.rename, "Rename symbol")
 					map("<leader>ca", lsp.code_action, "Code action")
 					map("<leader>ld", vim.diagnostic.open_float, "Show diagnostic")
-					map("[d", vim.diagnostic.goto_prev, "Previous diagnostic")
-					map("]d", vim.diagnostic.goto_next, "Next diagnostic")
+					map("[d", function() vim.diagnostic.jump({ count = -1, float = true }) end, "Previous diagnostic")
+					map("]d", function() vim.diagnostic.jump({ count = 1, float = true }) end, "Next diagnostic")
 				end,
 			})
 		end,

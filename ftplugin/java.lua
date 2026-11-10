@@ -8,9 +8,20 @@ if vim.bo.buftype ~= "" or vim.api.nvim_buf_get_name(0) == "" then
   return
 end
 
-local jdtls = require("jdtls")
-
 local mason_path = vim.fn.stdpath("data") .. "/mason/packages/"
+local jdtls_bin = mason_path .. "jdtls/bin/jdtls"
+
+-- On a fresh install Mason may still be downloading jdtls (or it failed, e.g. no JDK).
+-- Skip quietly with one notice instead of erroring on every Java buffer.
+if vim.fn.executable(jdtls_bin) ~= 1 then
+	if not vim.g.jdtls_missing_notified then
+		vim.g.jdtls_missing_notified = true
+		vim.notify("jdtls not installed yet (check :Mason); reopen the file once it is", vim.log.levels.WARN)
+	end
+	return
+end
+
+local jdtls = require("jdtls")
 
 -- jdtls needs a per-project workspace dir; reuse across sessions of the same project
 local bufname = vim.api.nvim_buf_get_name(0)
@@ -52,22 +63,32 @@ local config = {
 		bundles = bundles,
 	},
 	on_attach = function(_, bufnr)
-		jdtls.setup_dap({ hotcodereplace = "auto" }) -- plugs Java into the same nvim-dap/<F5> flow as Phase 7
-		require("jdtls.dap").setup_dap_main_class_configs() -- populates dap.configurations.java by scanning the project for main methods
+		-- registers the java debug adapter AND a dap config provider that scans the project for
+		-- main classes each time <F5> is pressed. Don't also call setup_dap_main_class_configs()
+		-- here: at attach time java-debug's commands aren't registered yet ("No LSP client found
+		-- that supports vscode.java.resolveMainClass"), and calling it disables that provider.
+		jdtls.setup_dap({ hotcodereplace = "auto" })
 
-		-- fallback: guarantees at least one config exists even if the scan above found nothing
-		-- (loose files / not-yet-finished indexing) — prompts for the FQCN instead of failing
+		-- fallback: guarantees at least one config exists even if the scan finds nothing
+		-- (loose files / not-yet-finished indexing) — prompts for the FQCN instead of failing.
+		-- Added once per session, not once per attached Java buffer.
 		local dap = require("dap")
 		dap.configurations.java = dap.configurations.java or {}
-		table.insert(dap.configurations.java, {
-			type = "java",
-			request = "launch",
-			name = "Launch Current File (prompt for main class)",
-			mainClass = function()
-				return vim.fn.input("Main class (fully qualified): ", "", "file")
-			end,
-			console = "integratedTerminal", -- routes stdout/stdin through dapui's console panel instead of a non-interactive default — matches what jdtls's own auto-scanned configs set (jdtls/dap.lua:646)
-		})
+		local fallback_name = "Launch Current File (prompt for main class)"
+		local has_fallback = vim.iter(dap.configurations.java):any(function(c)
+			return c.name == fallback_name
+		end)
+		if not has_fallback then
+			table.insert(dap.configurations.java, {
+				type = "java",
+				request = "launch",
+				name = fallback_name,
+				mainClass = function()
+					return vim.fn.input("Main class (fully qualified): ", "", "file")
+				end,
+				console = "integratedTerminal", -- routes stdout/stdin through dapui's console panel instead of a non-interactive default — matches what jdtls's own auto-scanned configs set (jdtls/dap.lua:646)
+			})
+		end
 
 		local map = function(keys, fn, desc)
 			vim.keymap.set("n", keys, fn, { buffer = bufnr, desc = desc })

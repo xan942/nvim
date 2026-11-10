@@ -15,24 +15,6 @@ return {
 					["<C-r>"] = "actions.refresh", -- moved here; <C-r> free, mnemonic for refresh
 				},
 			})
-
-			-- oil links OilHidden/OilDirHidden/OilEmpty -> Comment by default
-			-- (oil/init.lua's _get_highlights()), and this config's Comment is
-			-- intentionally a vivid green for actual code comments, not the
-			-- neutral dim gray oil's design assumes -- so hidden dotfiles/dotdirs
-			-- rendered green instead of muted. Repoint at LineNr (already a dim,
-			-- hue-neutral color) instead. Re-applied on every ColorScheme event,
-			-- registered after oil's own autocmd (set up inside setup() above) so
-			-- ours runs last and wins -- our own colorscheme's `highlight clear`
-			-- wipes any one-time-only override on every theme switch, and oil's
-			-- own re-link would otherwise restore the green right after.
-			local function fix_oil_dim_groups()
-				vim.api.nvim_set_hl(0, "OilHidden", { link = "LineNr" })
-				vim.api.nvim_set_hl(0, "OilDirHidden", { link = "LineNr" })
-				vim.api.nvim_set_hl(0, "OilEmpty", { link = "LineNr" })
-			end
-			fix_oil_dim_groups()
-			vim.api.nvim_create_autocmd("ColorScheme", { callback = fix_oil_dim_groups })
 		end,
 	},
 }

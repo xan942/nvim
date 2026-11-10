@@ -1,3 +1,7 @@
-#theming related things -- theme-set uses these and are unrelated to nvim itself
-current-theme 
+# Generated palette module (e.g. Noctalia's "neovim" template) -- machine-specific,
+# rewritten on every palette change. lua/plugins/colorscheme.lua loads it if present.
+lua/matugen.lua
+
+# Legacy theme-set output -- not used by this config
+current-theme
 colors/

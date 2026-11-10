@@ -17,8 +17,22 @@ return {
 		cmd = "Telescope",
 		event = "VeryLazy", -- also load on VeryLazy so ui-select overrides vim.ui.select() before anything (e.g. LSP code actions) needs it
 		keys = {
-			{ "<leader>ff", "<cmd>Telescope find_files<cr>", desc = "Find files" },
-			{ "<leader>fg", "<cmd>Telescope live_grep<cr>", desc = "Live grep" },
+			-- find_files/live_grep search the current project: the git root of the current
+			-- buffer, or nvim's working directory when the buffer isn't inside a git repo
+			{
+				"<leader>ff",
+				function()
+					require("telescope.builtin").find_files({ cwd = vim.fs.root(0, ".git") or vim.uv.cwd() })
+				end,
+				desc = "Find files (project)",
+			},
+			{
+				"<leader>fg",
+				function()
+					require("telescope.builtin").live_grep({ cwd = vim.fs.root(0, ".git") or vim.uv.cwd() })
+				end,
+				desc = "Live grep (project)",
+			},
 			{ "<leader>fb", "<cmd>Telescope buffers<cr>", desc = "Find buffers" },
 			{ "<leader>fh", "<cmd>Telescope help_tags<cr>", desc = "Help tags" },
 			{
@@ -31,7 +45,7 @@ return {
 		},
 		config = function()
 			local telescope = require("telescope")
-			local home = vim.fn.expand("~")
+			local fd = vim.fn.executable("fd") == 1 and "fd" or "fdfind" -- Debian/Ubuntu package fd as "fdfind"
 
 			telescope.setup({
 				defaults = {
@@ -50,10 +64,9 @@ return {
 
 				pickers = {
 					find_files = {
-						cwd = home,
 						hidden = true,
 						find_command = {
-							"fd",
+							fd,
 							"--type",
 							"f",
 							"--hidden",
@@ -63,7 +76,6 @@ return {
 						},
 					},
 					live_grep = {
-						cwd = home,
 						additional_args = {
 							"--hidden",
 						},
@@ -80,13 +92,10 @@ return {
 						require("telescope.themes").get_dropdown(),
 					},
 					frecency = {
-						default_workspace = "home", -- scope the default (untagged) listing to $HOME, same as find_files/live_grep — :tag: filters below still work as narrower overrides within it
+						default_workspace = "CWD", -- default listing shows recent files under nvim's working directory; type :nvim: to filter to the config dir
 						-- Named workspace tags — type :tagname: in the picker to filter by dir
 						workspaces = {
-							["nvim"] = home .. "/.config/nvim",
-							["wiki"] = home .. "/Nextcloud/logseq-wiki",
-							["kitty"] = home .. "/.config/kitty",
-							["home"] = home,
+							["nvim"] = vim.fn.stdpath("config"),
 						},
 						show_scores = false, -- hide the numeric score column
 						show_unindexed = true, -- also show files not yet in the db
